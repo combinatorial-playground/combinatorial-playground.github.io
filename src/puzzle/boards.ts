@@ -33,8 +33,40 @@ function general(n: number, r: Random): Board {
 }
 
 // Construct the order above R. Multiple minima need not be independent.
-export function branches(n: number, r: Random, kind = r(5)): Board {
+export function branches(n: number, r: Random, kind = r(10)): Board {
   if (kind === 4) return general(n, r)
+  // Compose connected pieces without any inter-piece edge above R.
+  if (kind >= 5 && n >= 5) {
+    const count = 2 + r(Math.min(3, Math.floor((n - 1) / 2) - 1))
+    const sizes = Array<number>(count).fill(2)
+    sizes[0] = 3
+    for (let i = count * 2 + 1; i < n; i++) {
+      const k = r(count)
+      sizes[k] = sizes[k]! + 1
+    }
+    const nodes = range(n).map((i) => String.fromCharCode(64 + i))
+    const relations: Relation[] = []
+    let base = 0
+    for (const size of sizes) {
+      const edge = (x: number, y: number) => relations.push([nodes[base + x]!, nodes[base + y]!])
+      if (kind === 5 || kind === 6) {
+        // A fork, followed by random tree extensions.
+        for (let j = 1; j < size; j++) edge(j <= 2 ? 0 : r(j), j)
+      } else if (kind === 7 && size >= 4) {
+        edge(0, 1)
+        edge(0, 2)
+        edge(1, 3)
+        edge(2, 3)
+        for (let j = 4; j < size; j++) edge(r(j), j)
+      } else {
+        const part = general(size, r)
+        for (const [x, y] of part.relations) edge(part.nodes.indexOf(x), part.nodes.indexOf(y))
+      }
+      base += size
+    }
+    return { nodes, relations }
+  }
+  if (kind >= 5) kind = r(3)
   const count = Math.max(kind === 3 ? 6 : kind === 1 ? 5 : 4, n)
   const nodes = range(count).map((i) => String.fromCharCode(64 + i))
   const relations: Relation[] = []
@@ -109,6 +141,20 @@ export function divisor(nodes: string[]): Board {
   return { nodes, relations, poison: ['1'] }
 }
 
+function orderSize(level: number, r: Random) {
+  const [lo, hi] = (
+    [
+      [3, 5],
+      [4, 7],
+      [6, 10],
+      [8, 13],
+      [10, 16],
+    ] as const
+  )[level - 1]!
+  // Retain compact candidates at the top two levels for structural problems.
+  if (level >= 4 && r(10) === 0) return lo - 1 - r(2)
+  return lo + r(hi - lo + 1)
+}
 export function build(
   game: Game,
   d: number,
@@ -174,7 +220,7 @@ export function build(
     }
     case 'general': {
       const rooted = options.structure === 'Rooted' || (options.structure === 'Mixed' && r(2) === 1)
-      const size = 2 + d + r(expand ? 5 : 3)
+      const size = fill ? 2 + d + r(3) : orderSize(d, r) - Number(rooted)
       const base = rooted ? branches(size, r) : general(size, r)
       const peak = base.nodes.at(-1)!
       return make(
@@ -199,6 +245,17 @@ export function build(
     case 'nim':
     case 'multi': {
       const nim = game === 'nim'
+      if (!nim && !fill && d >= 3) {
+        const total = orderSize(d, r)
+        const count = total >= 10 ? 2 + r(2) : 2
+        const sizes = Array<number>(count).fill(2)
+        for (let i = 2 * count; i < total; i++) {
+          const k = i === count * 2 ? 0 : r(count)
+          sizes[k] = sizes[k]! + 1
+        }
+        const board = sum(sizes.map((n) => general(n, r)))
+        return make('1つの山で、選んだ駒と線を上にたどれる駒をすべて取ります。', '', [0], () => board)
+      }
       const count = nim ? 1 + r(expand ? 4 : 2 + Math.floor(d / 2)) : 1 + r(1 + Math.floor(d / 3))
       const heaps = range(count).map(() =>
         nim ? chain(1 + r(d + (expand ? 4 : 2))) : general(2 + r(2 + Math.floor(d / 2)), r),

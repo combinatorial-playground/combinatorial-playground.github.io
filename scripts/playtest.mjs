@@ -26,7 +26,11 @@ try {
   await click('調整')
   await page.getByLabel('ライフ').fill('40')
   await click('適用して戻る')
-  for (const name of ['チョコ取り', '上級', '勝ち手', 'Rush', 'スタート']) await click(name)
+  for (const name of ['チョコ取り', '上級', '勝ち手', 'Rush', 'スタート']) {
+    if (name === '勝ち手' && (await page.locator('details.legacy').count()))
+      await page.locator('details.legacy summary').click()
+    await click(name)
+  }
   const gaps = []
   let last
   for (let i = 1; i <= 40; i++) {

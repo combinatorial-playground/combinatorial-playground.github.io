@@ -90,7 +90,11 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
     throw new Error('設定が不正です')
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('無効なシード')
   const random = seeded(seed)
-  const eligible = games.filter((g) => supports(g, req.format))
+  const eligible = games.filter(
+    (g) =>
+      supports(g, req.format) &&
+      !(g === 'chomp' && (req.format === 'best' || (req.format === 'all' && req.onlyN))),
+  )
   const game = req.game === 'mixed' ? eligible[random(eligible.length)]! : req.game
   if (!supports(game, req.format)) throw new Error('このゲームでは選択した問題形式を利用できません')
   const trivial = game === 'general' && req.structure === 'Rooted' && !req.rootPoison
@@ -98,11 +102,12 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
   const format = req.format === 'mixed' ? list[random(list.length)]! : req.format
   if (trivial && (format === 'completion' || (format === 'judge' && mode !== 'Practice')))
     throw new Error('毒なし Rooted は必ず必勝です。勝ち手問題か毒ありを選択してください。')
+  const onlyN = req.onlyN && game !== 'chomp'
   const target = random(2) ? 'N' : 'P'
   const preferFull =
     game === 'divisor' &&
     random(2) === 1 &&
-    !(target === 'P' && (format === 'judge' || (format === 'all' && !req.onlyN)))
+    !(target === 'P' && (format === 'judge' || (format === 'all' && !onlyN)))
   const used = new Set<string>()
   const past: Profile[] = []
   for (const { question: q, profile } of req.history ?? []) {
@@ -157,7 +162,7 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
         continue
     }
     const result = verify(shape, format)
-    if (!result || (format === 'all' && req.onlyN && !result.wins.length)) continue
+    if (!result || (format === 'all' && onlyN && !result.wins.length)) continue
     const profile = classify(game, board, result.wins)
     const model = difficulty(profile, format, result.features, weights)
     let variety = 0
@@ -177,18 +182,24 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
           ? 0
           : 6)
     }
-    if (profile.kind === 'general' && profile.rooted) {
+    if (profile.kind === 'general' && profile.rooted && board.nodes.includes('R')) {
       const root = profile.rooted,
         last = past.at(-1)
+      const recent = past.slice(-10)
+      const same = recent.filter((p) => p.kind === 'general' && p.rooted?.family === root.family)
       variety =
-        past.filter((p) => p.kind === 'general' && p.rooted?.family === root.family).length * 0.35 +
-        (last?.kind === 'general' && last.rooted?.family === root.family ? 1 : 0)
+        same.length * 0.38 + (last?.kind === 'general' && last.rooted?.family === root.family ? 1 : 0)
+      if (level >= 3) {
+        if (root.removalRatio >= 0.75) variety += 0.85
+        if (!root.nonChains) variety += 0.6
+        if (root.nontrivial >= 2 && root.nonChains) variety -= 0.35
+      }
     }
     const cost =
       variety +
       Math.abs(level - model.estimate) +
       (repeat ? 100 : 0) +
-      ((format === 'judge' || (format === 'all' && !req.onlyN)) &&
+      ((format === 'judge' || (format === 'all' && !onlyN)) &&
       target !== (result.wins.length ? 'N' : 'P')
         ? 5
         : 0) +
@@ -200,7 +211,7 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
         format,
         seed,
         level,
-        generator: pooled ? 'chomp-pool-v2' : 'v3-' + game,
+        generator: pooled ? 'chomp-pool-v2' : 'v4-' + game,
         id,
       }
       best = { cost, question, solution: { ...model, answers: result.answers, profile, attempts: i } }

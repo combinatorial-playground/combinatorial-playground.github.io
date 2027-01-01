@@ -23,7 +23,11 @@ V0.1 と V0.P は完了済み。以下の初回指示は改訂2の履歴とし�
 
 「必須」はVer.1の合意事項、「暫定」は実装時に検証・調整可能な設計値。「将来」はVer.1の対象外。文書間に矛盾があれば数学的定義はMATHEMATICAL_RULES、機能範囲はSPECIFICATION、画面はUI_UXを優先し、矛盾を報告する。
 
-## V0.P.2 Competition 試作版
+## V0.P.3a 試作版
+
+[公開サイト](https://combinatorial-playground.github.io/) ・ [V0.P.3a の仕様、固定問題と生成比較](docs/LEARNING_3A.md) ・ [今後の段階](docs/ROADMAP.md)
+
+Chomp の標準は全勝ち手です。Analysis では盤面で手動判定を記録でき、複数山の Grundy 数問題では山ごとに探索できます。新規問題の難度は試遊前の仮設定です。
 
 [改訂3追補](docs/COMPETITION.md) に第2回試遊後の問題形式、採点、手動探索、Challenge の固定問題一覧と検証方法をまとめています。
 

@@ -1,10 +1,13 @@
-import { useState, useLayoutEffect, useRef } from 'react'
+import { createContext, useContext, useState, useLayoutEffect, useRef } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
+import type { Note } from '../puzzle/manual'
 import { divisors } from '../puzzle/boards'
 import { Poset } from '../core/poset'
 import type { Board as Shape, Game, Question } from '../puzzle/types'
 
-function layout(board: Shape, game: Game, poset: Poset) {
+export const CoordinateSetting = createContext(true)
+
+function layout(board: Shape, game: Game, poset: Poset, axis = 0) {
   const points = new Map<string, { x: number; y: number }>()
   let width = 0,
     height = 0
@@ -12,7 +15,7 @@ function layout(board: Shape, game: Game, poset: Poset) {
     board.nodes.forEach((id, i) => {
       const [y, x] = game === 'chomp' ? id.split(',').map(Number) : [1 + Math.floor(i / 5), 1 + (i % 5)]
       const step = game === 'chomp' ? 46 : 54
-      points.set(id, { x: x! * step - step / 2, y: y! * step - step / 2 })
+      points.set(id, { x: axis + x! * step - step / 2, y: axis + y! * step - step / 2 })
       width = Math.max(width, x! * step)
       height = Math.max(height, y! * step)
     })
@@ -44,7 +47,7 @@ function layout(board: Shape, game: Game, poset: Poset) {
     })
     width -= 18
   }
-  return { points, width, height }
+  return { points, width: width + axis, height: height + axis }
 }
 
 // Route long covers through the gaps between ranks so an unrelated piece
@@ -119,6 +122,9 @@ export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
 
 export type RemovedDisplay = [boolean, (visible: boolean) => void]
 interface Props {
+  onRecord?: (pn: 'P' | 'N') => void
+  destinations?: Map<string, Note>
+  badges?: boolean
   removed?: RemovedDisplay | undefined
   parameter?: Question | undefined
   winners?: string[]
@@ -136,6 +142,9 @@ interface Props {
 }
 
 export function Board({
+  onRecord,
+  destinations,
+  badges,
   board,
   game,
   poset,
@@ -159,26 +168,45 @@ export function Board({
   const fallback = useState(false)
   const [ghosts, showGhosts] = removed ?? fallback
   const ids = game === 'divisor' && board.dividend ? divisors(board.dividend) : board.nodes
-  const { points, width, height } = layout(ghosts ? { ...board, nodes: ids } : board, game, poset)
+  const showAxes = useContext(CoordinateSetting) && game === 'chomp'
+  const axis = showAxes ? 24 : 0
+  const { points, width, height } = layout(ghosts ? { ...board, nodes: ids } : board, game, poset, axis)
+  const extraHeight = board.piles ? 28 : 8
   useLayoutEffect(() => {
     const box = viewport.current!
-    const observer = new ResizeObserver(() => {
-      setFit(
-        Math.max(
-          0.65,
-          Math.min(1.32, (box.clientWidth - 12) / (width + 12), (box.clientHeight - 12) / (height + 28)),
-        ),
-      )
+    // Observe the viewport, never the scaled child. Use the content box
+    // (padding already excluded) with a rounding margin on both axes.
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      const rect = entry.contentRect
+      const ratio = Math.min((rect.width - 6) / (width + 8), (rect.height - 6) / (height + extraHeight))
+      setFit(Math.max(0.65, Math.min(1.32, Math.floor(1000 * ratio) / 1000)))
     })
     observer.observe(box)
     return () => observer.disconnect()
-  }, [width, height])
+  }, [width, height, extraHeight])
   const zoom = Math.min(2.5, fit * magnify)
   const focus = hover && poset.bit(hover) & remaining ? hover : selected
+  const dest = destinations?.get(focus)
+  const description =
+    dest && [dest.pn, dest.sg && 'SG ' + dest.sg, dest.text].filter(Boolean).join(' ・ ')
   const preview = focus && points.has(focus) ? poset.up(poset.bit(focus)) & remaining : 0n
   const visible = (id: string) => !!(poset.bit(id) & remaining)
   return (
-    <div className="boardArea">
+    <div
+      className="boardArea"
+      tabIndex={onRecord ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (!onRecord || e.nativeEvent.isComposing || e.repeat || e.altKey || e.metaKey || e.ctrlKey)
+          return
+        const k = e.key.toUpperCase()
+        if (k === 'P' || k === 'N') {
+          e.preventDefault()
+          e.stopPropagation()
+          onRecord(k)
+        }
+      }}
+    >
       {game === 'divisor' && board.dividend && (
         <div className="divisorTitle">
           <strong>
@@ -233,8 +261,24 @@ export function Board({
           if (e.detail && moved.current) e.stopPropagation()
         }}
       >
-        <div style={{ width: (width + 8) * zoom, height: (height + 28) * zoom, margin: 'auto' }}>
+        <div
+          style={{ width: (width + 8) * zoom, height: (height + extraHeight) * zoom, margin: 'auto' }}
+        >
           <div className={'board ' + game} style={{ width, height, transform: 'scale(' + zoom + ')' }}>
+            {showAxes && (
+              <div className="axes" aria-hidden="true">
+                {Array.from({ length: (width - axis) / 46 }, (_, i) => (
+                  <span key={'c' + i} style={{ top: 12, left: axis + 23 + i * 46 }}>
+                    {i + 1}
+                  </span>
+                ))}
+                {Array.from({ length: (height - axis) / 46 }, (_, i) => (
+                  <span key={'r' + i} style={{ left: 12, top: axis + 23 + i * 46 }}>
+                    {i + 1}
+                  </span>
+                ))}
+              </div>
+            )}
             {game !== 'chomp' && game !== 'divisor' && (
               <svg width={width} height={height} aria-hidden="true">
                 {poset.covers.map(([a, b]) => {
@@ -273,6 +317,8 @@ export function Board({
             {board.nodes.map((id) => {
               const { x, y } = points.get(id)!
               const bit = poset.bit(id)
+              const saved = destinations?.get(id)
+              const badge = saved?.pn || saved?.sg
               const poison = !!(bit & poset.poison)
               return (
                 visible(id) && (
@@ -303,6 +349,7 @@ export function Board({
                       select(id)
                     }}
                   >
+                    {badges && badge && <span className="noteBadge">{badge}</span>}
                     {poison ? '毒' : game === 'chomp' ? '' : id.split(':').at(-1)}
                   </button>
                 )
@@ -321,11 +368,17 @@ export function Board({
         </div>
       </div>
       <div className="caption">
-        {preview !== 0n
-          ? preview & poset.poison
-            ? '毒を取ると即負けです'
-            : pretty(game, focus) + ' を選ぶと ' + poset.ids(preview).length + '個消えます'
-          : '駒を選ぶと消える範囲を確認できます'}
+        {description ? (
+          <span title={description}>遷移先の自分の記録 ・ {description}</span>
+        ) : preview !== 0n ? (
+          preview & poset.poison ? (
+            '毒を取ると即負けです'
+          ) : (
+            pretty(game, focus) + ' を選ぶと ' + poset.ids(preview).length + '個消えます'
+          )
+        ) : (
+          '駒を選ぶと消える範囲を確認できます'
+        )}
       </div>
     </div>
   )

@@ -11,6 +11,7 @@ export interface Preferences {
   structure?: 'Random' | 'Rooted' | 'Mixed'
   rootPoison?: boolean
   instant?: boolean
+  coordinates?: boolean
   onlyN?: boolean
   divisorStage?: 'initial' | 'middle' | 'mixed'
 }

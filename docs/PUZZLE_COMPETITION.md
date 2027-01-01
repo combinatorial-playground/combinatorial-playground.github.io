@@ -1,6 +1,6 @@
 # Puzzle & Competition — Ver.1 改訂3
 
-[改訂3の変更と受入条件](REVISION_3.md) を優先する。穴埋めは Practice の明示選択に残し、標準競技・Mixed から除く。
+[改訂3の変更と受入条件](REVISION_3.md) を優先する。[V0.P.3a](LEARNING_3A.md) では穴埋めは Practice の明示選択と指定 Challenge に限る。Chomp は P/N 混合の全勝ち手が標準。勝ち手1つは旧形式として分離し、両 Mixed から除外。N 限定の全勝ち手は他ゲーム用。
 
 ## 確定範囲
 Playと同格の入口。General Poset（単一山）、Multi-Poset（独立山）、Chomp、Divisor、Nim。Specialistは単一ゲーム、Grand Challengeは複数ゲーム・複数問題形式の総合競技。初期プリセットとカスタム設定を用意する。Wythoff Nim、Kayles、Green Hackenbush、Cramは将来候補。

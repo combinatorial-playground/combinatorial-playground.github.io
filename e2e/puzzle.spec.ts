@@ -15,6 +15,8 @@ test('all 15 combinations allow practice, hints and grading on a narrow touch vi
   for (const game of ['石取り', 'チョコ取り', 'つながる駒', '複数の山', '倍数取り']) {
     await click(page, game)
     for (const format of ['勝敗予想', '勝ち手', '穴埋め']) {
+      if (game === 'チョコ取り' && format === '勝ち手')
+        await page.locator('details.legacy summary').click()
       await click(page, format)
       await page.getByRole('button', { name: 'スタート' }).tap()
       await expect(page.locator('.board')).toBeVisible()

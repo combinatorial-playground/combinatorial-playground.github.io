@@ -270,6 +270,7 @@ function Round({
 
           {testing && tree && t.division === 'Analysis' ? (
             <Workspace
+              individual={q.format === 'sum' || q.format === 'piles'}
               removed={removed}
               board={variant.board}
               game={q.game}

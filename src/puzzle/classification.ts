@@ -86,6 +86,8 @@ export function rootFeatures(p: Poset, root: string) {
   const maxRemoval = Math.max(0, ...ids.map((id) => p.ids(p.up(p.bit(id)) & mask).length))
   return {
     components: parts.length,
+    nonChains: parts.filter((part, i) => part.length !== chainLengths[i]).length,
+    nontrivial: parts.filter((part) => part.length > 1).length,
     chainLengths,
     mergeRate: merges / Math.max(1, ids.length),
     branches: p.covers.filter(([x]) => x === root).length,
@@ -265,7 +267,8 @@ export function difficulty(profile: Profile, format: Format, features: number[],
       reasoning = Math.min(5, profile.heaps - 1 + profile.activeBits / 2)
       break
     case 'general':
-      knowledge = profile.chain || profile.antichain || profile.root ? 1 : 3
+      knowledge =
+        profile.chain || profile.antichain ? 1 : profile.rooted ? (profile.rooted.nonChains ? 3 : 2) : 3
       reasoning =
         profile.root && profile.strategy === '鎖'
           ? 1
@@ -275,7 +278,9 @@ export function difficulty(profile: Profile, format: Format, features: number[],
       knowledge = profile.strategy === '鎖の和' ? 2 : 4
       reasoning = Math.min(
         5,
-        new Set(profile.heaps.map((h) => h.sg)).size + profile.heaps.filter((h) => !h.chain).length,
+        new Set(profile.heaps.map((h) => h.sg)).size +
+          profile.heaps.filter((h) => !h.chain).length +
+          Math.max(...profile.heaps.map((h) => h.branching)) / 2,
       )
       break
     case 'divisor':

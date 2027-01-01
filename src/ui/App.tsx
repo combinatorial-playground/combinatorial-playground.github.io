@@ -5,6 +5,7 @@ import { start, type Session } from '../puzzle/session'
 import { keepBest } from '../puzzle/records'
 import { loadLogs, saveLog } from '../puzzle/log'
 import { Challenges } from './Challenges'
+import { CoordinateSetting } from './Board'
 import { Lobby, Tuner } from './Lobby'
 import { Play } from './Play'
 import { Logs, Results } from './Results'
@@ -14,7 +15,11 @@ export default function App() {
   const [screen, show] = useState<'home' | 'play' | 'logs' | 'tuner' | 'result' | 'challenge'>('home')
   const [setup, change] = useState(() => {
     try {
-      return { ...initial, instant: localStorage.getItem('playground.instant') === 'true' }
+      return {
+        ...initial,
+        coordinates: localStorage.getItem('playground.coordinates') !== 'false',
+        instant: localStorage.getItem('playground.instant') === 'true',
+      }
     } catch {
       return initial
     }
@@ -99,20 +104,24 @@ export default function App() {
           )}
         </div>
       </header>
-      <main>
-        {storageError && (
-          <p role="alert">端末に保存できません。ページを離れる前に試遊記録を出力してください。</p>
-        )}
-        {screen === 'challenge' && <Challenges division={setup.division} terms={setup.terms} />}
-        {screen === 'home' && <Lobby setup={setup} change={change} play={play} />}
-        {screen === 'tuner' && <Tuner setup={setup} change={change} back={home} />}
-        {screen === 'logs' && <Logs logs={logs} />}
-        {screen === 'play' && session && (
-          <Play key={session.id + ':' + session.level} session={session} update={update} />
-        )}
-        {screen === 'result' && session && <Results logs={logs} s={session} replay={play} back={home} />}
-      </main>
-      <footer>Combinatorial Playground　 /　 V0.P.2 試作版</footer>
+      <CoordinateSetting value={setup.coordinates !== false}>
+        <main>
+          {storageError && (
+            <p role="alert">端末に保存できません。ページを離れる前に試遊記録を出力してください。</p>
+          )}
+          {screen === 'challenge' && <Challenges division={setup.division} terms={setup.terms} />}
+          {screen === 'home' && <Lobby setup={setup} change={change} play={play} />}
+          {screen === 'tuner' && <Tuner setup={setup} change={change} back={home} />}
+          {screen === 'logs' && <Logs logs={logs} />}
+          {screen === 'play' && session && (
+            <Play key={session.id + ':' + session.level} session={session} update={update} />
+          )}
+          {screen === 'result' && session && (
+            <Results logs={logs} s={session} replay={play} back={home} />
+          )}
+        </main>
+      </CoordinateSetting>
+      <footer>Combinatorial Playground　 /　 V0.P.3a 試作版</footer>
     </>
   )
 }

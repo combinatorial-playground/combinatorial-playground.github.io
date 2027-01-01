@@ -1,4 +1,11 @@
-# V0.P.2 試遊ガイド
+# V0.P.3a 試遊ガイド
+
+[公開サイト](https://combinatorial-playground.github.io/) で利用する。保存領域はブラウザのオリジンごとに独立し、旧ホストのデータは自動転送されない。
+
+- チョコ取りでは全勝ち手を選ぶ。全て外した状態と「勝ち手なし」は区別する。旧形式の勝ち手1つは折りたたみ内にある。行・列番号の表示はプレイ設定で変更する。
+- 「試して考える」から仮想盤面に移動し、P・N・未判定を記録する。盤面にフォーカス中は P/N キーも使える。「探索木」で SG やメモを記録し、「戻す」で一手戻って同じ手に触れると遷移先の記録を確認できる。「遷移先ラベル」は駒上の表示を切り替える。
+- 直和全体・各山の SG 問題では解析対象を切り替えられる。初期 SG 一覧は山の初期局面で自分が記録した値。解答は元の盤面へ戻って入力する。
+- [追加の Challenge](LEARNING_3A.md) は中断・再読込後も同じ部門から再開する。補完は候補を変えると仮想探索をやり直す。
 
 [第2回試遊後の変更と追加操作](COMPETITION.md) を参照。
 
@@ -52,7 +59,7 @@ npm run test:e2e
 
 ## CI と GitHub Pages 公開
 
-リポジトリの Settings → Pages → Source は GitHub Actions を使用する。実行履歴は [Verify and publish prototype](https://github.com/Yutokumoto/combinatorial-playground/actions/workflows/pages.yml) で確認できる。
+リポジトリの Settings → Pages → Source は GitHub Actions を使用する。実行履歴は [Verify and publish prototype](https://github.com/combinatorial-playground/combinatorial-playground.github.io/actions/workflows/pages.yml) で確認できる。
 
 - PR の作成・コミット追加・再オープン・レビュー準備完了で `Verify prototype` が実行される。同じ PR の古い検証は中止する。`npm ci` 後に数学・競技テスト、型検査を含む本番ビルド、Chromium での Playwright E2E を実行する。PR は読み取り権限だけで検証し、公開用成果物をアップロードしない。
 - **main へのマージが公開承認を兼ねる。** main への直接 push も公開対象になるため、変更は PR でレビューする。main 更新後に同じ検証をやり直し、成功した実行の `dist/` だけを配信する。公開処理は直列に実行し、成果物のアップロード前に main が進んでいれば中止する。

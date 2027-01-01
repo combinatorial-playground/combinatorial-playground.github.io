@@ -51,7 +51,7 @@ export function start(settings: Setup, device: string): Session {
     created: new Date().toISOString(),
     device,
     settings: structuredClone({ ...settings, balance: b }),
-    versions: { generator: 3, difficulty: 3, rules: 1, scoring: 2 },
+    versions: { generator: 4, difficulty: 4, rules: 1, scoring: 2 },
     score: 0,
     lives: b.lives,
     level: b.initial,

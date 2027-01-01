@@ -1,5 +1,6 @@
 import { move, stateKey } from '../core/game'
-import type { Poset } from '../core/poset'
+import type { Board } from './types'
+import { Poset } from '../core/poset'
 
 export type Mark = '候補' | '除外' | '目印'
 export interface Note {
@@ -10,6 +11,7 @@ export interface Note {
 }
 export type Branch = { id: number; parent: number | null; move: string; mask: string; star: boolean }
 export type Tree = {
+  piles?: { active: number; trees: Record<number, Tree> }
   board: string
   cursor: number
   next: number
@@ -79,7 +81,23 @@ export function prune(t: Tree, id: number): Tree {
 
 // The definition is fixed per tree. Decimal masks are exact within that namespace.
 // Replay every edge before accepting a persisted cursor, mark or memo.
-export function validateTree(t: Tree, p: Poset) {
+export function validateTree(t: Tree, p: Poset, sum?: Board) {
+  if (t.piles !== undefined) {
+    const { active, trees } = t.piles
+    if (
+      !sum?.piles ||
+      !Number.isInteger(active) ||
+      !trees ||
+      typeof trees !== 'object' ||
+      Array.isArray(trees) ||
+      (active !== 0 && !Object.hasOwn(trees, active))
+    )
+      throw Error('山の指定が不正です')
+    for (const [index, tree] of Object.entries(trees)) {
+      if (!/^[1-9]\d*$/.test(index)) throw Error('山番号が不正です')
+      validateTree(tree, new Poset(pileBoard(sum, Number(index))))
+    }
+  }
   if (
     t.board !== stateKey(p) ||
     !Array.isArray(t.nodes) ||
@@ -134,4 +152,31 @@ export function validateTree(t: Tree, p: Poset) {
       if (!(p.bit(id) & BigInt(mask)) || !['目印', '候補', '除外'].includes(v))
         throw Error('印が不正です')
   }
+}
+
+// Original tagged ids keep two visually identical piles in separate namespaces.
+export function pileBoard(board: Board, index: number): Board {
+  const nodes = board.piles?.[index - 1]
+  if (!nodes) throw Error('山がありません')
+  const inPile = (id: string) => nodes.includes(id)
+  if (board.relations.some(([a, b]) => inPile(a) !== inPile(b))) throw Error('独立した山ではありません')
+  return {
+    nodes,
+    relations: board.relations.filter(([a]) => inPile(a)),
+    poison: board.poison?.filter(inPile) ?? [],
+  }
+}
+
+// Read-only lookup. Never create branches or infer a parent label.
+export function destinations(t: Tree, p: Poset) {
+  if (t.board !== stateKey(p)) throw Error('盤面が異なります')
+  const mask = BigInt(current(t).mask),
+    found = new Map<string, Note>()
+  for (const id of p.ids(mask & ~p.poison)) {
+    const step = move(p, mask, id)
+    if (step.kind === 'poison') continue
+    const record = t.notes[String(step.remaining)]
+    if (record) found.set(id, record)
+  }
+  return found
 }
