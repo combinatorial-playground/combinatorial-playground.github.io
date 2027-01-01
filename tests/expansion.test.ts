@@ -39,7 +39,7 @@ it('requires exact sets, including explicit empty sets, without duplicate or mix
 })
 for (const game of games)
   it('checks new formats against raw-edge reference: ' + game, () => {
-    for (const format of candidates(game, true).slice(2)) {
+    for (const format of candidates(game, true).filter((f) => f !== 'judge' && f !== 'best')) {
       expect(candidates(game, false).includes(format)).toBe(format !== 'piles')
       const { question: q, solution } = generate({ ...spec, format, game })
       const board = q.variants[0]!.board
@@ -60,7 +60,7 @@ for (const game of games)
     }
   })
 it('splits only independent branches after removing poison and verifies XOR', () => {
-  for (let kind = 0; kind < 5; kind++)
+  for (let kind = 0; kind < 10; kind++)
     for (let i = 0; i < 10; i++) {
       const b = branches(4 + (i % 5), seeded(717 * i), kind)
       const board = {
@@ -79,6 +79,12 @@ it('splits only independent branches after removing poison and verifies XOR', ()
       if (kind === 2) expect(parts).toHaveLength(1)
       const info = rootFeatures(p, 'R')
       expect(info.components).toBe(parts.length)
+      if (kind >= 5 && i % 5 > 0) {
+        expect(parts.length).toBeGreaterThanOrEqual(2)
+        expect(parts.length).toBeLessThanOrEqual(4)
+        expect(info.nontrivial).toBe(parts.length)
+        if (kind === 5 || kind === 6) expect(info.nonChains).toBeGreaterThan(0)
+      }
       const xor = parts.reduce((g, ids) => g ^ reference(b, ids).sg, 0)
       expect(reference(board).sg).toBe(xor)
       expect(
@@ -106,4 +112,19 @@ it('keeps divisor ideals, including non-prefixes, and poison in both stages', ()
       if (b.nodes.length <= 12) expect(solution.answers).toEqual([String(reference(b).sg)])
     }
   expect(nonPrefix).toBeGreaterThan(0)
+})
+
+it('keeps Chomp Best Move out of both Mixed selectors, with P, unique and multiple wins', () => {
+  expect(candidates('chomp', true)).toEqual(['judge', 'all', 'sg'])
+  for (const game of games) if (game !== 'chomp') expect(candidates(game, false)).toContain('best')
+  const bins = new Set<number>()
+  for (let i = 1; i <= 24; i++) {
+    const req = { ...spec, level: 3, seed: i * 17313 }
+    expect(generate({ ...req, game: 'chomp', format: 'mixed' }).question.format).not.toBe('best')
+    expect(generate({ ...req, game: 'mixed', format: 'best' }).question.game).not.toBe('chomp')
+    const { solution, question } = generate({ ...req, game: 'chomp', onlyN: true })
+    expect(verify(question, 'all')?.wins).toEqual(solution.answers)
+    bins.add(Math.min(2, solution.answers.length))
+  }
+  expect(bins).toEqual(new Set([0, 1, 2]))
 })

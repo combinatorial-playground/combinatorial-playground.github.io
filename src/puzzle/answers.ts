@@ -9,7 +9,7 @@ export function supports(game: Setup['game'], format: Setup['format']) {
 export function candidates(game: Game, practice: boolean): Format[] {
   const list: Format[] = ['judge', 'best', 'all', 'sg', 'sum']
   if (practice) list.push('piles')
-  return list.filter((f) => supports(game, f))
+  return list.filter((f) => supports(game, f) && !(game === 'chomp' && f === 'best'))
 }
 export function numeric(f: Format) {
   return f === 'sg' || f === 'sum' || f === 'piles'
