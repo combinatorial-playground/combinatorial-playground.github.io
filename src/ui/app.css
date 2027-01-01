@@ -419,9 +419,10 @@ th {
   border-radius: 50%;
 }
 .board {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   transform-origin: top left;
-  margin: 0 4px;
 }
 .board small {
   position: absolute;
@@ -1425,5 +1426,85 @@ nav {
   }
   .arena.sandbox .trial .actions {
     gap: 2px;
+  }
+}
+/* Keep centering independent of native scrollbar appearance and board dimensions. */
+.boardArea {
+  grid-template-columns: minmax(0, 1fr);
+}
+.boardArea .scroll {
+  contain: size;
+  scrollbar-gutter: stable both-edges;
+  overflow-anchor: none;
+}
+.boardArea .scroll > div {
+  position: relative;
+}
+.arena .scorebar {
+  font-variant-numeric: tabular-nums;
+}
+.arena .scorebar > * {
+  min-width: 0;
+}
+.axes {
+  pointer-events: none;
+  user-select: none;
+}
+.axes span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  color: #755939;
+  font-weight: 600;
+}
+.coordinates,
+.legacy {
+  display: block;
+  font-size: 0.85rem;
+  margin-top: 12px;
+}
+.legacy summary {
+  cursor: pointer;
+}
+.noteBadge {
+  pointer-events: none;
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  font-size: 13px;
+  background: #fdf2ce;
+  border: 1px solid #806344;
+  color: #3b311d;
+  border-radius: 6px;
+  padding: 1px 3px;
+  line-height: 1.1;
+}
+.boardArea .caption:has(span) {
+  overflow: auto;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+.pileSelect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.pileSelect span {
+  white-space: nowrap;
+  overflow: auto;
+}
+.pileSelect select {
+  padding: 4px;
+}
+.arena .trial .quick button {
+  padding: 5px 10px;
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .arena.sandbox .field .tags {
+    display: none;
+  }
+  .arena.sandbox .trial .quick button {
+    padding: 3px 6px;
   }
 }

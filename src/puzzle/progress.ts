@@ -66,7 +66,10 @@ export function loadProgress(q: Challenge, d: Division): Progress | null {
     throw Error('攻略記録が不正です')
   if (d === 'Mental' && (s.virtual || s.workspace)) throw Error('部門の不一致')
   if (s.virtual && !s.workspace) throw Error('探索木がありません')
-  if (s.workspace) validateTree(s.workspace, new Poset(q.variants[0]!.board))
+  if (s.workspace) {
+    const b = (q.variants.find((v) => v.value === s.answer) ?? q.variants[0]!).board
+    validateTree(s.workspace, new Poset(b), q.format === 'sum' || q.format === 'piles' ? b : undefined)
+  }
   return s
 }
 export function saveProgress(q: Challenge, s: Progress) {

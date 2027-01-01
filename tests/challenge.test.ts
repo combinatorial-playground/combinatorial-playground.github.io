@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { catalog } from '../src/puzzle/catalog'
+import { archived, catalog } from '../src/puzzle/catalog'
 import { certify } from '../src/puzzle/certify'
 import { verify } from '../src/puzzle/generator'
 import { reference } from '../src/analysis/reference'
@@ -18,7 +18,12 @@ import { createTree, write, extend } from '../src/puzzle/manual'
 
 it('every fixed key agrees with exact analysis and all related positions are legal descendants', () => {
   expect(new Set(catalog.map((q) => q.id)).size).toBe(catalog.length)
-  expect(catalog.length).toBe(22)
+  expect(catalog.slice(0, 22).map((q) => q.version)).toEqual(Array(22).fill(1))
+  expect(catalog.length).toBe(33)
+  expect(catalog.filter(archived)).toHaveLength(6)
+  expect(catalog.filter((q) => !archived(q) && q.game === 'chomp' && q.format === 'best')).toHaveLength(
+    0,
+  )
   for (const q of catalog) {
     const board = q.variants[0]!.board
     const grade = certify(q)
@@ -31,9 +36,48 @@ it('every fixed key agrees with exact analysis and all related positions are leg
           : answers[0]!
     expect(grade(answer)).toBe(true)
     expect(grade('')).toBe(false)
-    if (board.nodes.length <= 12) {
+    if (q.game === 'chomp') {
+      // Independent Ferrers diagram recurrence. Cut a suffix on each lower row.
+      const memo = new Map<string, number>()
+      function solve(shape: number[], winning?: string[]): number {
+        const key = shape.join(',')
+        if (!winning && memo.has(key)) return memo.get(key)!
+        const options = new Set<number>()
+        shape.forEach((len, i) => {
+          for (let j = i === 0 ? 1 : 0; j < len; j++) {
+            const sg = solve(shape.map((n, k) => (k < i ? n : Math.min(j, n))))
+            options.add(sg)
+            if (!sg) winning?.push([i + 1, j + 1].join(','))
+          }
+        })
+        let sg = 0
+        while (options.has(sg)) sg++
+        memo.set(key, sg)
+        return sg
+      }
+      const expected: string[] = []
+      for (const v of q.variants) {
+        const winning: string[] = []
+        const sg = solve(rows(v.board.nodes), winning)
+        if (q.format === 'completion') {
+          if (!sg) expected.push(v.value)
+        } else {
+          expect(wins).toEqual(winning)
+          expected.push(
+            ...(q.format === 'sg' ? [String(sg)] : q.format === 'judge' ? [sg ? 'N' : 'P'] : winning),
+          )
+        }
+      }
+      expect(answers).toEqual(expected)
+    } else if (board.nodes.length > 12) {
+      expect(q.id).toBe('nim-bits')
+      expect(board.piles!.reduce((xor, h) => xor ^ h.length, 0)).toBe(0)
+      expect(wins).toEqual([])
+    }
+    if (board.nodes.length <= 12 && q.format !== 'completion') {
       const ref = reference(board)
       expect(ref.wins).toEqual(wins)
+      if (q.format === 'sg' || q.format === 'sum') expect(answers).toEqual([String(ref.sg)])
       if (q.format === 'piles')
         expect(board.piles!.map((ids) => String(reference(board, ids).sg))).toEqual(answers)
     }

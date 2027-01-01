@@ -19,6 +19,17 @@ const keys: Record<string, string[]> = {
   'nim-pairs': ['0:3', '3:3', '4:1'],
   'multi-five': ['3', '5'],
   'root-merge': ['C', 'D'],
+  'rect-3x6': ['2,4'],
+  notch: ['6'],
+  'finish-step': ['2'],
+  'root-twins': ['3'],
+  bridge: ['E'],
+  'multi-shapes': ['7'],
+  'multi-opposite': ['1', '2', '3'],
+  'nim-bits': [],
+  'nim-overlap': ['6'],
+  d120: ['3', '5', '8'],
+  d90: ['5'],
   d72: ['12'],
 }
 export function certify(q: Challenge, limit = 10000) {

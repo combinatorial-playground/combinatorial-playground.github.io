@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react'
-import type { Poset } from '../core/poset'
+import { useMemo, useRef, useState } from 'react'
+import { Poset } from '../core/poset'
 import type { Board as Shape, Game } from '../puzzle/types'
 import {
+  createTree,
+  pileBoard,
+  destinations,
   current,
   note,
   write,
@@ -17,16 +20,7 @@ import {
 } from '../puzzle/manual'
 import { Board, pretty } from './Board'
 
-export function Workspace({
-  board,
-  game,
-  p,
-  tree: t,
-  set,
-  leave,
-  onMove,
-  removed,
-}: {
+type WorkspaceProps = {
   board: Shape
   game: Game
   p: Poset
@@ -35,7 +29,83 @@ export function Workspace({
   leave: () => void
   onMove?: () => void
   removed?: import('./Board').RemovedDisplay
+}
+export function Workspace(props: WorkspaceProps & { individual: boolean }) {
+  const { tree, board, set, individual } = props
+  const [badges, show] = useState(true)
+  const index = tree.piles?.active ?? 0,
+    trees = tree.piles?.trees ?? {}
+  function switchPile(active: number) {
+    const updated = { ...trees }
+    if (active && !updated[active]) updated[active] = createTree(new Poset(pileBoard(board, active)))
+    set({ ...tree, piles: { active, trees: updated } })
+  }
+  const single = useMemo(() => {
+    if (!index) return null
+    const shape = pileBoard(board, index)
+    return { board: shape, p: new Poset(shape) }
+  }, [board, index])
+  return (
+    <>
+      {individual && board.piles && (
+        <div className="pileSelect">
+          <select
+            aria-label="解析対象"
+            value={index}
+            onChange={(e) => switchPile(Number(e.target.value))}
+          >
+            <option value={0}>直和全体</option>
+            {board.piles.map((_, i) => (
+              <option key={i} value={i + 1}>
+                山{i + 1}
+              </option>
+            ))}
+          </select>
+          <span>
+            自分の初期SG{' '}
+            {board.piles
+              .map((_, i) => {
+                const part = trees[i + 1]
+                return '山' + (i + 1) + ' ' + (part?.notes[part.nodes[0]!.mask]?.sg || '—')
+              })
+              .join(' / ')}
+          </span>
+        </div>
+      )}
+      <Pane
+        {...props}
+        key={index}
+        {...(single
+          ? {
+              ...single,
+              tree: trees[index]!,
+              set: (next: Tree) =>
+                set({ ...tree, piles: { active: index, trees: { ...trees, [index]: next } } }),
+            }
+          : {})}
+        badges={badges}
+        show={show}
+      />
+    </>
+  )
+}
+
+function Pane({
+  badges,
+  show,
+  board,
+  game,
+  p,
+  tree: t,
+  set,
+  leave,
+  onMove,
+  removed,
+}: WorkspaceProps & {
+  badges: boolean
+  show: (visible: boolean) => void
 }) {
+  const records = useMemo(() => destinations(t, p), [t, p])
   const [selected, select] = useState('')
   const [error, warn] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -93,9 +163,27 @@ export function Workspace({
         selected={selected}
         marks={Object.keys(memo.marks)}
         symbols={memo.marks}
+        onRecord={(pn) => set(write(t, { pn }))}
+        destinations={records}
+        badges={badges}
         select={choose}
       />
       <div className="trial">
+        <div className="actions quick">
+          {(['P', 'N', ''] as const).map((pn) => (
+            <button
+              key={pn}
+              aria-label={'手動' + (pn || '未判定')}
+              aria-pressed={memo.pn === pn}
+              onClick={() => set(write(t, { pn }))}
+            >
+              {pn || '未判定'}
+            </button>
+          ))}
+          <button aria-pressed={badges} onClick={() => show(!badges)}>
+            遷移先ラベル
+          </button>
+        </div>
         {error ? (
           <p role="alert">{error}</p>
         ) : (

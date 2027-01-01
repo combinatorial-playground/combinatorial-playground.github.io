@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { Poset } from '../core/poset'
-import { catalog, type Challenge } from '../puzzle/catalog'
+import { archived, catalog, type Challenge } from '../puzzle/catalog'
 import { type Division, type Terms, games } from '../puzzle/types'
 import {
   fresh,
@@ -34,12 +34,14 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
     window.scrollTo(0, 0)
   }, [active])
   if (active) return <Attempt q={active.q} initial={active.s} leave={() => play(undefined)} />
-  const shown = catalog.filter(
+  const matched = catalog.filter(
     (q) =>
       (!game || game === q.game) &&
       (!level || String(q.level) === level) &&
       (!theme || theme === q.theme),
   )
+  const shown = matched.filter((q) => !archived(q)),
+    legacy = matched.filter(archived)
   function card(q: Challenge) {
     let s: Progress | null = null
     try {
@@ -139,7 +141,7 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
         </select>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!shown.length && <p>該当する問題はありません。</p>}
+      {!matched.length && <p>該当する問題はありません。</p>}
       {[true, false].map(
         (rect) =>
           shown.some((q) => !!q.rectangle === rect) && (
@@ -149,14 +151,22 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
             </section>
           ),
       )}
+      {!!legacy.length && (
+        <details className="legacy">
+          <summary>旧版の長方形（勝ち手）</summary>
+          <p>以前の攻略記録を保持しています。全勝ち手の攻略とは別に記録します。</p>
+          <div className="taskGrid">{legacy.map(card)}</div>
+        </details>
+      )}
     </section>
   )
 }
 function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave: () => void }) {
-  const board = q.variants[0]!.board
-  const [p] = useState(() => new Poset(board))
+  const fill = q.format === 'completion'
   const [clock] = useState(() => new PlayTime(initial.elapsed))
   const [s, set] = useState(initial)
+  const board = (q.variants.find((v) => v.value === s.answer) ?? q.variants[0]!).board
+  const p = useMemo(() => new Poset(board), [board])
   const live = useRef(initial)
   const worker = useRef<Worker | undefined>(undefined)
   const [phase, phaseTo] = useState<'loading' | 'playing' | 'done' | 'error'>('loading')
@@ -186,7 +196,7 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
     if (correct || value === null) clock.pause(performance.now())
     const next = attempted({ ...live.current, elapsed: clock.read(performance.now()) }, value, correct)
     if (correct || value === null) {
-      set(save({ ...next, answer: '', virtual: false }))
+      set(save({ ...next, answer: '', virtual: false, workspace: fill ? undefined : next.workspace }))
       phaseTo('done')
     } else {
       set(save(next))
@@ -305,7 +315,7 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
     }
   }
   return (
-    <div className={'arena challenge' + (virtual ? ' sandbox' : '')}>
+    <div className={'arena challenge' + (fill ? ' fill' : '') + (virtual ? ' sandbox' : '')}>
       <div className="scorebar">
         <strong>Challenge</strong>
         <span>{time(elapsed)}</span>
@@ -325,6 +335,7 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
           <p>{q.rule}</p>
           {virtual && s.workspace ? (
             <Workspace
+              individual={q.format === 'sum' || q.format === 'piles'}
               board={board}
               game={q.game}
               p={p}
@@ -336,6 +347,8 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
           ) : (
             <>
               <Board
+                key={fill ? s.answer : ''}
+                parameter={fill ? q : undefined}
                 board={board}
                 game={q.game}
                 poset={p}
@@ -372,11 +385,13 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
           <h2>
             {virtual
               ? '仮想盤面 ・ 解答停止中'
-              : best
-                ? '勝てる手を1つ選ぼう'
-                : q.format === 'all'
-                  ? '勝ち手をすべて選ぼう'
-                  : label(q.format, '一般')}
+              : fill
+                ? q.parameter + 'を選んで後手必勝にしよう'
+                : best
+                  ? '勝てる手を1つ選ぼう'
+                  : q.format === 'all'
+                    ? '勝ち手をすべて選ぼう'
+                    : label(q.format, '一般')}
           </h2>
           {confirming ? (
             <>
@@ -388,6 +403,27 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
             </>
           ) : (
             <>
+              {fill && (
+                <div className="answers">
+                  {q.variants.map((v) => (
+                    <button
+                      key={v.value}
+                      disabled={busy || virtual}
+                      aria-pressed={v.value === s.answer}
+                      onClick={() => {
+                        notify('')
+                        select('')
+                        change({
+                          answer: v.value,
+                          workspace: v.board === board ? s.workspace : undefined,
+                        })
+                      }}
+                    >
+                      {v.value}
+                    </button>
+                  ))}
+                </div>
+              )}
               {q.format === 'judge' && (
                 <div className="answers">
                   {(['N', 'P'] as const).map((v) => (

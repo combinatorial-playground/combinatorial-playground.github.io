@@ -2,7 +2,11 @@ import { test, expect, type Page } from '@playwright/test'
 
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
 async function choose(p: Page, ...items: string[]) {
-  for (const item of items) await click(p, item)
+  for (const item of items) {
+    if (item === '勝ち手' && (await p.locator('details.legacy:not([open])').count()))
+      await p.locator('details.legacy summary').click()
+    await click(p, item)
+  }
 }
 
 test('fixed controls on different boards, rotation and phone without page scrolling', async ({

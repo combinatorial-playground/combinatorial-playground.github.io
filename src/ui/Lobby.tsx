@@ -123,7 +123,17 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
                 key={g}
                 aria-pressed={s.game === g}
                 onClick={() =>
-                  change({ ...s, game: g, format: supports(g, s.format) ? s.format : 'mixed' })
+                  change({
+                    ...s,
+                    game: g,
+                    onlyN: g === 'chomp' ? false : !!s.onlyN,
+                    format:
+                      g === 'chomp' && (s.format === 'best' || s.format === 'mixed')
+                        ? 'all'
+                        : supports(g, s.format)
+                          ? s.format
+                          : 'mixed',
+                  })
                 }
               >
                 {s.game === g && <Check size={18} />}
@@ -241,20 +251,34 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
           <div className="row">
             <strong>問題</strong>
             <div className="choices">
-              {(['mixed', ...formats] as const).map((f) => (
-                <button
-                  key={f}
-                  disabled={!supports(s.game, f) || (s.mode !== 'Practice' && f === 'completion')}
-                  aria-pressed={s.format === f}
-                  onClick={() => change({ ...s, format: f })}
-                >
-                  {term(f)}
-                </button>
-              ))}
+              {(['mixed', ...formats] as const)
+                .filter((f) => s.game !== 'chomp' || f !== 'best')
+                .map((f) => (
+                  <button
+                    key={f}
+                    disabled={!supports(s.game, f) || (s.mode !== 'Practice' && f === 'completion')}
+                    aria-pressed={s.format === f}
+                    onClick={() => change({ ...s, format: f })}
+                  >
+                    {term(f)}
+                  </button>
+                ))}
             </div>
           </div>
+          {s.game === 'chomp' && (
+            <details className="legacy">
+              <summary>旧形式{s.format === 'best' ? ' ・ 勝ち手を選択中' : ''}</summary>
+              <p>以前の形式を試せます。標準は全勝ち手です。</p>
+              <button
+                aria-pressed={s.format === 'best'}
+                onClick={() => change({ ...s, format: 'best' })}
+              >
+                {term('best')}
+              </button>
+            </details>
+          )}
           <div className="row">
-            {s.format === 'all' && (
+            {s.format === 'all' && s.game !== 'chomp' && (
               <div className="choices">
                 {['P/N 混合', 'N局面限定'].map((v, i) => (
                   <button
@@ -305,7 +329,7 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
             </div>
           </div>
           <div className="row">
-            <strong>勝ち手</strong>
+            <strong>一手の解答</strong>
             <div className="choices">
               {['選択して確定', '即時解答'].map((name, i) => (
                 <button
@@ -326,8 +350,26 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               ))}
             </div>
           </div>
-          <p className="description">勝敗予想は即答（N / P キー対応）。穴埋めは練習専用です。</p>
-          {unsaved && <p role="alert">解答方式を端末に保存できません。</p>}
+          <label className="coordinates">
+            <input
+              type="checkbox"
+              checked={s.coordinates !== false}
+              onChange={(e) => {
+                const coordinates = e.target.checked
+                change({ ...s, coordinates })
+                try {
+                  localStorage.setItem('playground.coordinates', String(coordinates))
+                } catch {
+                  setUnsaved(true)
+                }
+              }}
+            />{' '}
+            チョコ取りの行・列番号を表示
+          </label>
+          <p className="description">
+            勝敗予想は即答（N / P キー対応）。穴埋めは練習と一部のChallengeで遊べます。
+          </p>
+          {unsaved && <p role="alert">設定を端末に保存できません。</p>}
           {blocked && <p role="alert">この条件では出題できません。毒ありか勝ち手を選択してください。</p>}
           <button className="primary" onClick={play} disabled={blocked}>
             スタート <ArrowRight size={21} />
@@ -388,7 +430,11 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
               <option
                 key={f}
                 value={f}
-                disabled={!supports(draft.game, f) || (draft.mode !== 'Practice' && f === 'completion')}
+                disabled={
+                  (draft.game === 'chomp' && f === 'best') ||
+                  !supports(draft.game, f) ||
+                  (draft.mode !== 'Practice' && f === 'completion')
+                }
               >
                 {label(f, s.terms)}
               </option>
