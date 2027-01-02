@@ -19,10 +19,20 @@ import { Review } from './Review'
 import { Workspace } from './Workspace'
 import { ExpandedAnswer } from './Answer'
 
+import { Discoveries, type useDiscoveries } from './Discoveries'
+type Updates = ReturnType<typeof useDiscoveries>
 const time = (ms: number) => Math.floor(ms / 60000) + '分' + Math.floor((ms / 1000) % 60) + '秒'
 const title = (q: Challenge) => q.title + ' ・ ' + label(q.format, '一般')
 
-export function Challenges({ division, terms }: { division: Division; terms: Terms }) {
+export function Challenges({
+  division,
+  terms,
+  discoveries,
+}: {
+  division: Division
+  terms: Terms
+  discoveries: Updates
+}) {
   const [d, choose] = useState(division)
   const [game, setGame] = useState('')
   const [level, setLevel] = useState('')
@@ -33,7 +43,10 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [active])
-  if (active) return <Attempt q={active.q} initial={active.s} leave={() => play(undefined)} />
+  if (active)
+    return (
+      <Attempt discoveries={discoveries} q={active.q} initial={active.s} leave={() => play(undefined)} />
+    )
   const matched = catalog.filter(
     (q) =>
       (!game || game === q.game) &&
@@ -81,7 +94,10 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
         <button
           className="primary"
           aria-label={title(q) + ' に挑戦'}
-          onClick={() => play({ q, s: s ?? fresh(q, d) })}
+          onClick={() => {
+            discoveries.clear()
+            play({ q, s: s ?? fresh(q, d) })
+          }}
         >
           {!s ? '挑戦する' : s.status === '挑戦中' ? '続きから' : '再挑戦'}
         </button>
@@ -100,6 +116,7 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
   }
   return (
     <section className="shelf">
+      <Discoveries {...discoveries} />
       <div className="eyebrow">CHALLENGE / 固定問題集</div>
       <h1>時間をかけて、読み解く</h1>
       <p>
@@ -161,7 +178,17 @@ export function Challenges({ division, terms }: { division: Division; terms: Ter
     </section>
   )
 }
-function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave: () => void }) {
+function Attempt({
+  q,
+  initial,
+  leave,
+  discoveries,
+}: {
+  q: Challenge
+  initial: Progress
+  leave: () => void
+  discoveries: Updates
+}) {
   const fill = q.format === 'completion'
   const [clock] = useState(() => new PlayTime(initial.elapsed))
   const [s, set] = useState(initial)
@@ -197,6 +224,14 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
     const next = attempted({ ...live.current, elapsed: clock.read(performance.now()) }, value, correct)
     if (correct || value === null) {
       set(save({ ...next, answer: '', virtual: false, workspace: fill ? undefined : next.workspace }))
+      discoveries.collect([
+        {
+          q,
+          division: s.division,
+          answer: value,
+          assisted: next.status === '解答閲覧済み' || value === null,
+        },
+      ])
       phaseTo('done')
     } else {
       set(save(next))
@@ -288,6 +323,7 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
             毒を取る手は即負けです。安全な手の行き先で値が0のものが勝ち手です。表の遷移先の値に現れない最小の非負整数が現在のGrundy数です。
           </p>
         </section>
+        <Discoveries {...discoveries} />
         <Review
           back={leave}
           entry={{
@@ -320,7 +356,24 @@ function Attempt({ q, initial, leave }: { q: Challenge; initial: Progress; leave
         <strong>Challenge</strong>
         <span>{time(elapsed)}</span>
         <span>{s.division}</span>
-        <button className="link" disabled={busy} onClick={leave}>
+        <button
+          className="link"
+          disabled={busy}
+          onClick={() => {
+            const submitted =
+              s.attempts.length > initial.attempts.length ? s.attempts.at(-1)?.answer : null
+            if (submitted)
+              discoveries.collect([
+                {
+                  q,
+                  division: s.division,
+                  answer: submitted ?? null,
+                  assisted: s.status === '解答閲覧済み',
+                },
+              ])
+            leave()
+          }}
+        >
           中断
         </button>
       </div>

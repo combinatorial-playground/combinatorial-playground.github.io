@@ -21,6 +21,20 @@ export type Tree = {
 }
 export const emptyNote: Note = { pn: '', sg: '', text: '', marks: {} }
 export const maxBranches = 512
+const maxNotes = 8192
+export function annotate(t: Tree, p: Poset, id: string, pn: Note['pn']): Tree {
+  if (t.board !== stateKey(p)) throw Error('盤面が異なります')
+  const step = move(p, BigInt(current(t).mask), id)
+  if (step.kind === 'poison') return t
+  const key = String(step.remaining)
+  const original = t.notes[key] ?? emptyNote
+  if (original.pn === pn) return t
+  const notes = { ...t.notes, [key]: { ...original, pn } }
+  if (!pn && !original.text && !original.sg && !Object.keys(original.marks).length) delete notes[key]
+  if (Object.keys(notes).length > maxNotes - maxBranches && !t.notes[key] && pn)
+    throw Error('手動記録の上限です')
+  return { ...t, notes }
+}
 export function createTree(p: Poset): Tree {
   return {
     board: stateKey(p),
@@ -75,7 +89,10 @@ export function prune(t: Tree, id: number): Tree {
   for (const n of t.nodes) if (n.parent !== null && gone.has(n.parent)) gone.add(n.id)
   const nodes = t.nodes.filter((n) => !gone.has(n.id))
   const kept = new Set(nodes.map((n) => n.mask))
-  const notes = Object.fromEntries(Object.entries(t.notes).filter(([k]) => kept.has(k)))
+  const removed = new Set(t.nodes.filter((n) => gone.has(n.id)).map((n) => n.mask))
+  const notes = Object.fromEntries(
+    Object.entries(t.notes).filter(([k]) => kept.has(k) || !removed.has(k)),
+  )
   return { ...t, cursor: gone.has(t.cursor) ? parent : t.cursor, nodes, notes, redo: [] }
 }
 
@@ -138,9 +155,20 @@ export function validateTree(t: Tree, p: Poset, sum?: Board) {
     if (map.get(id)?.parent !== from) throw Error('履歴が不正です')
     from = id
   }
+  if (
+    !t.notes ||
+    Array.isArray(t.notes) ||
+    typeof t.notes !== 'object' ||
+    Object.keys(t.notes).length > maxNotes
+  )
+    throw Error('記録数が不正です')
   for (const [mask, n] of Object.entries(t.notes)) {
+    if (!/^(0|[1-9]\d{0,77})$/.test(mask)) throw Error('記録の局面が不正です')
+    // A direct annotation need not have a tree node. Every ideal containing
+    // the fixed region is reachable by deleting minimal excluded elements.
+    p.validate(BigInt(mask))
     if (
-      !states.has(mask) ||
+      (!states.has(mask) && (n.text !== '' || n.sg !== '' || Object.keys(n.marks).length !== 0)) ||
       !['', 'P', 'N'].includes(n.pn) ||
       typeof n.text !== 'string' ||
       n.text.length > 2000 ||

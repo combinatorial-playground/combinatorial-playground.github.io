@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Poset } from '../core/poset'
 import type { Board as Shape, Game } from '../puzzle/types'
 import {
+  annotate,
   createTree,
   pileBoard,
   destinations,
@@ -117,6 +118,17 @@ function Pane({
     select('')
     warn('')
   }
+  function record(id: string, action: Note['pn'] | 'mark') {
+    warn('')
+    try {
+      if (id && p.fixed & p.bit(id)) return
+      if (action === 'mark') {
+        if (id) set(mark(t, id, memo.marks[id] ? null : '目印'))
+      } else set(id ? annotate(t, p, id, action) : write(t, { pn: action }))
+    } catch (e) {
+      warn(String(e))
+    }
+  }
   function play() {
     try {
       const next = extend(t, p, selected)
@@ -163,7 +175,7 @@ function Pane({
         selected={selected}
         marks={Object.keys(memo.marks)}
         symbols={memo.marks}
-        onRecord={(pn) => set(write(t, { pn }))}
+        onRecord={record}
         destinations={records}
         badges={badges}
         select={choose}
@@ -218,6 +230,20 @@ function Pane({
           <button onClick={() => dialog.current?.close()}>閉じる</button>
         </div>
         <p>自分の記録のみ。印や値の正誤は判定しません。</p>
+        {selected && (p.bit(selected) & p.fixed) === 0n && (
+          <div className="actions">
+            <strong>{pretty(game, selected)} の遷移先</strong>
+            {(['P', 'N', ''] as const).map((pn) => (
+              <button
+                key={pn}
+                aria-pressed={(records.get(selected)?.pn ?? '') === pn}
+                onClick={() => record(selected, pn)}
+              >
+                {pn || '判定を消去'}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="actions">
           <button disabled={!t.cursor} onClick={() => jump(undo(t))}>
             一手戻す

@@ -4,7 +4,7 @@ import { matches, valid, selection, toggle } from '../puzzle/answers'
 import { Poset } from '../core/poset'
 import { trial, type Entry } from '../puzzle/session'
 import type { Inspection } from '../puzzle/review'
-import { Board, pretty } from './Board'
+import { Board, pretty, Thumbnail } from './Board'
 import { label } from './labels'
 import { loadBookmarks, bookmark } from '../puzzle/log'
 
@@ -86,7 +86,7 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
   const original = !history.length && !poison
   const candidate = q.format === 'best' ? selected : response
   return (
-    <section className="review panel">
+    <section className="review panel" data-retry={retry}>
       <div className="actions">
         <button onClick={back}>一覧へ戻る</button>
         <button onClick={save}>復習に保存</button>
@@ -178,6 +178,42 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
                 自分の解答　{mine ? display(mine) : '未解答'}　／　正解　
                 {q.format === 'all' ? moves(q, info.answers) : info.answers.map(display).join('、')}
               </p>
+              {original && info.sum && (
+                <div className="sumReview">
+                  <h3>山ごとの計算</h3>
+                  <strong>
+                    全体の SG ＝ {info.sum.heaps.map((h) => h.sg).join(' XOR ')} ＝ {info.sum.xor}
+                  </strong>
+                  {info.sum.heaps.map((h, i) => (
+                    <details key={i}>
+                      <summary>
+                        山{i + 1} ・ SG ＝ {h.sg}
+                      </summary>
+                      <Thumbnail labels game="multi" board={h.board} />
+                      <p>
+                        G ＝ mex{'{' + h.values.join(', ') + '}'} ＝ {h.sg}
+                      </p>
+                      <p>安全な手の行き先に現れない最小の非負整数を取ります。</p>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>山内の着手</th>
+                            <th>この山の遷移先 SG</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {h.options.map((o) => (
+                            <tr key={o.id}>
+                              <td>{pretty('multi', o.id)}</td>
+                              <td>{o.kind === 'safe' ? o.sg : '毒・即敗北'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </details>
+                  ))}
+                </div>
+              )}
               <Breakdown q={q} value={mine} answers={info.answers} />
               {response && (
                 <strong>

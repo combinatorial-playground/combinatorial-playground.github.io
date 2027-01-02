@@ -23,7 +23,9 @@ V0.1 と V0.P は完了済み。以下の初回指示は改訂2の履歴とし�
 
 「必須」はVer.1の合意事項、「暫定」は実装時に検証・調整可能な設計値。「将来」はVer.1の対象外。文書間に矛盾があれば数学的定義はMATHEMATICAL_RULES、機能範囲はSPECIFICATION、画面はUI_UXを優先し、矛盾を報告する。
 
-## V0.P.3a 試作版
+## V0.P.3b 試作版
+
+[数学図鑑と手動解析の仕様](docs/COLLECTION.md) を参照。問題を解くと、終了後に出会った局面を図鑑へ登録します。図鑑から同じ局面や条件を指定した1問練習を始められます。
 
 [公開サイト](https://combinatorial-playground.github.io/) ・ [V0.P.3a の仕様、固定問題と生成比較](docs/LEARNING_3A.md) ・ [今後の段階](docs/ROADMAP.md)
 
