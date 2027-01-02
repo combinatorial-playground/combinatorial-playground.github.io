@@ -1,3 +1,4 @@
+import { exercise } from './exercise'
 import { generate } from './generator'
 import type { RequestSpec, Solution } from './types'
 
@@ -9,7 +10,8 @@ self.onmessage = ({ data }: MessageEvent<RequestSpec | 'submit'>) => {
     return
   }
   try {
-    const generated = generate(data)
+    if (data.drill && data.mode !== 'Practice') throw Error('図鑑の練習専用です')
+    const generated = data.drill ? exercise(data.drill, data.seed) : generate(data)
     solution = generated.solution
     self.postMessage(generated.question)
   } catch (error) {

@@ -4,6 +4,8 @@ import { initial, type Setup } from '../puzzle/types'
 import { start, type Session } from '../puzzle/session'
 import { keepBest } from '../puzzle/records'
 import { loadLogs, saveLog } from '../puzzle/log'
+import { Collection } from './Collection'
+import { Discoveries, useDiscoveries } from './Discoveries'
 import { Challenges } from './Challenges'
 import { CoordinateSetting } from './Board'
 import { Lobby, Tuner } from './Lobby'
@@ -12,7 +14,10 @@ import { Logs, Results } from './Results'
 import './app.css'
 
 export default function App() {
-  const [screen, show] = useState<'home' | 'play' | 'logs' | 'tuner' | 'result' | 'challenge'>('home')
+  const [screen, show] = useState<
+    'home' | 'play' | 'logs' | 'tuner' | 'result' | 'challenge' | 'collection'
+  >('home')
+  const discoveries = useDiscoveries()
   const [setup, change] = useState(() => {
     try {
       return {
@@ -38,6 +43,7 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [screen])
   function play() {
+    discoveries.clear()
     setSession(start(setup, matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer'))
     show('play')
   }
@@ -49,6 +55,14 @@ export default function App() {
       } catch {
         warn(true)
       }
+      discoveries.collect(
+        next.entries.map((e) => ({
+          q: e.question,
+          division: next.settings.division,
+          answer: e.answer,
+          assisted: e.hints >= 2,
+        })),
+      )
       show('result')
       try {
         setLogs(saveLog(next))
@@ -80,8 +94,17 @@ export default function App() {
                   ホーム
                 </button>
               )}
-              <button onClick={() => show('challenge')} aria-pressed={screen === 'challenge'}>
+              <button
+                onClick={() => {
+                  discoveries.clear()
+                  show('challenge')
+                }}
+                aria-pressed={screen === 'challenge'}
+              >
                 Challenge
+              </button>
+              <button onClick={() => show('collection')} aria-pressed={screen === 'collection'}>
+                数学図鑑
               </button>
               <button onClick={() => show('logs')} aria-pressed={screen === 'logs'}>
                 <ChartNoAxesColumn size={18} />
@@ -109,7 +132,11 @@ export default function App() {
           {storageError && (
             <p role="alert">端末に保存できません。ページを離れる前に試遊記録を出力してください。</p>
           )}
-          {screen === 'challenge' && <Challenges division={setup.division} terms={setup.terms} />}
+          {screen === 'collection' && <Collection setup={setup} discoveries={discoveries} />}
+          {screen === 'challenge' && (
+            <Challenges division={setup.division} terms={setup.terms} discoveries={discoveries} />
+          )}
+          {screen === 'result' && <Discoveries {...discoveries} />}
           {screen === 'home' && <Lobby setup={setup} change={change} play={play} />}
           {screen === 'tuner' && <Tuner setup={setup} change={change} back={home} />}
           {screen === 'logs' && <Logs logs={logs} />}
@@ -121,7 +148,7 @@ export default function App() {
           )}
         </main>
       </CoordinateSetting>
-      <footer>Combinatorial Playground　 /　 V0.P.3a 試作版</footer>
+      <footer>Combinatorial Playground　 /　 V0.P.3b 試作版</footer>
     </>
   )
 }

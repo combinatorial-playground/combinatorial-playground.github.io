@@ -109,7 +109,7 @@ function Turn({ session: s, queue, update }: Props & { queue: PuzzleQueue }) {
   )
 }
 
-function Round({
+export function Round({
   session: s,
   ready,
   started,

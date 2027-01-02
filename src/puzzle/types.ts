@@ -101,6 +101,7 @@ export interface Solution {
   style?: string
 }
 export interface RequestSpec extends Preferences {
+  drill?: import('./book').Drill
   history?: { question: Question; profile?: import('./classification').Profile }[]
   seed: number
   level: number

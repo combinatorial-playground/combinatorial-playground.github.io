@@ -1,5 +1,14 @@
-import { createContext, useContext, useState, useLayoutEffect, useRef } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
+import { readKeys } from './Shortcuts'
 import type { Note } from '../puzzle/manual'
 import { divisors } from '../puzzle/boards'
 import { Poset } from '../core/poset'
@@ -86,7 +95,15 @@ function highlights(q: Question, id: string, board: Shape) {
   return board.piles?.at(-1)?.includes(id)
 }
 
-export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
+export function Thumbnail({
+  board,
+  game,
+  labels = false,
+}: {
+  board: Shape
+  game: Game
+  labels?: boolean
+}) {
   const p = new Poset(board)
   const { points, width, height } = layout(board, game, p)
   return (
@@ -116,13 +133,31 @@ export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
           />
         )
       })}
+      {labels &&
+        board.nodes.map((id) => {
+          const { x, y } = points.get(id)!
+          return (
+            <text
+              key={'text' + id}
+              x={x}
+              y={y}
+              fill="white"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={19}
+              fontWeight="bold"
+            >
+              {id.split(':').at(-1)}
+            </text>
+          )
+        })}
     </svg>
   )
 }
 
 export type RemovedDisplay = [boolean, (visible: boolean) => void]
 interface Props {
-  onRecord?: (pn: 'P' | 'N') => void
+  onRecord?: (id: string, action: 'P' | 'N' | '' | 'mark') => void
   destinations?: Map<string, Note>
   badges?: boolean
   removed?: RemovedDisplay | undefined
@@ -191,22 +226,36 @@ export function Board({
   const description =
     dest && [dest.pn, dest.sg && 'SG ' + dest.sg, dest.text].filter(Boolean).join(' ・ ')
   const preview = focus && points.has(focus) ? poset.up(poset.bit(focus)) & remaining : 0n
+  const [bindings] = useState(() => (onRecord ? readKeys() : []))
+  const shortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      !onRecord ||
+      e.isComposing ||
+      e.repeat ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.defaultPrevented ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]'))
+      return
+    const action = (['P', 'N', '', 'mark'] as const)[bindings.indexOf(e.key.toUpperCase())]
+    if (action === undefined) return
+    e.preventDefault()
+    onRecord(hover && remaining & poset.bit(hover) ? hover : '', action)
+  })
+  const virtual = !!onRecord
+  useEffect(() => {
+    if (!virtual) return
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [virtual])
   const visible = (id: string) => !!(poset.bit(id) & remaining)
   return (
-    <div
-      className="boardArea"
-      tabIndex={onRecord ? 0 : undefined}
-      onKeyDown={(e) => {
-        if (!onRecord || e.nativeEvent.isComposing || e.repeat || e.altKey || e.metaKey || e.ctrlKey)
-          return
-        const k = e.key.toUpperCase()
-        if (k === 'P' || k === 'N') {
-          e.preventDefault()
-          e.stopPropagation()
-          onRecord(k)
-        }
-      }}
-    >
+    <div className="boardArea" tabIndex={onRecord ? 0 : undefined} onPointerLeave={() => setHover('')}>
       {game === 'divisor' && board.dividend && (
         <div className="divisorTitle">
           <strong>
@@ -345,7 +394,7 @@ export function Board({
                     }}
                     onPointerLeave={() => setHover('')}
                     onClick={() => {
-                      setHover('')
+                      if (!virtual) setHover('')
                       select(id)
                     }}
                   >

@@ -1,3 +1,4 @@
+import { Shortcuts } from './Shortcuts'
 import { useState } from 'react'
 import { ArrowRight, Check, Clock, GraduationCap, Heart, RefreshCw, Download } from 'lucide-react'
 import { presets, type RushSettings, defaults, formats, type Balance, type Setup } from '../puzzle/types'
@@ -350,6 +351,7 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               ))}
             </div>
           </div>
+          <Shortcuts />
           <label className="coordinates">
             <input
               type="checkbox"

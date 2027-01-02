@@ -10,7 +10,7 @@ export function rows(ids: readonly string[]) {
   }
   return shape
 }
-function transpose(r: number[]) {
+export function transpose(r: number[]) {
   return Array.from({ length: r[0] ?? 0 }, (_, i) => r.filter((x) => x > i).length)
 }
 function ferrers(r: number[]) {
@@ -19,7 +19,7 @@ function ferrers(r: number[]) {
 
 // A labeled order within a heap. Remove only the sum tag, never identify
 // arbitrary posets by height, width or other structural fingerprints.
-function orderKey(p: Poset, ids: readonly string[], tagged = false) {
+export function orderKey(p: Poset, ids: readonly string[], tagged = false) {
   const local = (id: string) => (tagged ? id.slice(id.indexOf(':') + 1) : id)
   const set = new Set(ids)
   return JSON.stringify([
@@ -293,5 +293,10 @@ export function difficulty(profile: Profile, format: Format, features: number[],
     knowledge <= 2 && reasoning <= 2 ? '知識型' : knowledge >= 3 && reasoning >= 4 ? '探索型' : '複合型'
   const next = [...features.slice(0, 4), reasoning, knowledge]
   const weighted = next.reduce((s, v, i) => s + v * weights[i]!, 0) / weights.reduce((a, b) => a + b)
-  return { style, features: next, estimate: style === '知識型' ? Math.min(2, weighted) : weighted }
+  return {
+    basis: '経験則' as const,
+    style,
+    features: next,
+    estimate: style === '知識型' ? Math.min(2, weighted) : weighted,
+  }
 }
